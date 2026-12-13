@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { adminSupabase } from '@/utils/supabase/adminClient';
-import { isCalendarDate, isUuid, perMinute } from '@/lib/people-search';
+import { isUuid, perMinute } from '@/lib/people-search';
+import { normalizeBirthday } from '@/lib/birthdays';
 
 const mayLink = perMinute(10);
 
@@ -60,7 +61,8 @@ export async function POST(req: Request) {
     }
 
     friendName = friendProfile.full_name;
-    friendBirthday = friendProfile.birthdate;
+    // Only the calendar date, even if the column ever holds a timestamp.
+    friendBirthday = String(friendProfile.birthdate).slice(0, 10);
   }
 
   const name = typeof friendName === 'string' ? friendName.trim() : '';
@@ -69,8 +71,14 @@ export async function POST(req: Request) {
     return fail('Friend name and birthday are required', 400);
   }
 
-  if (name.length > 200 || !isCalendarDate(friendBirthday)) {
+  if (name.length > 200) {
     return fail('Please check the name and birthday.', 400);
+  }
+
+  const birthday = normalizeBirthday(friendBirthday);
+
+  if (!birthday) {
+    return fail('Please enter a real date of birth that isn’t in the future.', 400);
   }
 
   // Saved as the signed-in person, so the database's own rules still apply.
@@ -78,7 +86,7 @@ export async function POST(req: Request) {
     owner_id: user.id,
     linked_profile_id: linkedProfileId,
     name,
-    birthday: friendBirthday,
+    birthday,
   });
 
   if (error) {

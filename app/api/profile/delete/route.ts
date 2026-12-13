@@ -14,6 +14,28 @@ export async function DELETE() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
+  // Remove the user's own rows explicitly instead of relying on the
+  // database to cascade them when the profile goes. The id comes from the
+  // verified session above, so the service-role client (which bypasses
+  // row-level security) can only ever touch this user's rows here.
+  const { error: friendsError } = await adminSupabase
+    .from('friends')
+    .delete()
+    .eq('owner_id', user.id)
+
+  if (friendsError) {
+    return NextResponse.json({ error: friendsError.message }, { status: 500 })
+  }
+
+  const { error: settingsError } = await adminSupabase
+    .from('profile_settings')
+    .delete()
+    .eq('user_id', user.id)
+
+  if (settingsError) {
+    return NextResponse.json({ error: settingsError.message }, { status: 500 })
+  }
+
   // Delete user data from your tables
   const { error: profileError } = await supabase
     .from('profiles')

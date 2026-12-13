@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 
 export default function CookieConsentBanner() {
   const [hasMounted, setHasMounted] = useState(false);
@@ -23,24 +24,36 @@ export default function CookieConsentBanner() {
   if (!hasMounted || !showBanner) return null;
 
   return (
-    <div className="fixed bottom-0 inset-x-0 z-40 bg-blue-50 border-t border-blue-200 shadow-sm p-4 flex items-center justify-between flex-wrap gap-4">
-      <p className="text-sm text-blue-800">
-        We use cookies to enhance your experience. You can accept or reject.
-      </p>
-      <div className="flex gap-2">
-        <button
-          onClick={() => handleConsent(false)}
-          className="px-4 py-1 text-sm rounded border border-blue-300 text-blue-700 hover:bg-blue-100"
-        >
-          Reject
-        </button>
-        <button
-          onClick={() => handleConsent(true)}
-          className="px-4 py-1 text-sm rounded bg-blue-600 text-white hover:bg-blue-700"
-        >
-          Accept
-        </button>
+    <section
+      aria-label="Cookie preferences"
+      className="fixed inset-x-0 bottom-0 z-40 p-3 sm:p-4"
+    >
+      <div className="bd-card mx-auto flex max-w-2xl flex-col gap-3 p-4 shadow-lg sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:p-5">
+        <p className="text-sm leading-6 text-body">
+          <span aria-hidden="true">🍪 </span>
+          We use cookies to enhance your experience. You can accept or reject.{' '}
+          <Link href="/privacy" className="bd-link">
+            Privacy policy
+          </Link>
+        </p>
+
+        <div className="flex shrink-0 gap-2">
+          <button
+            onClick={() => handleConsent(false)}
+            type="button"
+            className="bd-btn bd-btn-secondary flex-1 sm:flex-none"
+          >
+            Reject
+          </button>
+          <button
+            onClick={() => handleConsent(true)}
+            type="button"
+            className="bd-btn bd-btn-primary flex-1 sm:flex-none"
+          >
+            Accept
+          </button>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }

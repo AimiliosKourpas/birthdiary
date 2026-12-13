@@ -3,6 +3,7 @@ import { createClient } from '@/utils/supabase/server'
 import UpdateProfileForm from '@/components/UpdateProfileForm'
 import FormWrapper from '@/components/ui/FormWrapper'
 import NotificationToggle from '@/components/NotificationToggle'
+import { AppearanceSettings, DangerZone } from '@/components/ProfileSections'
 export default async function ProfilePage() {
   const supabase = await createClient()
   const {
@@ -21,22 +22,27 @@ export default async function ProfilePage() {
     .single()
 
   if (profileError) {
-    return <p>Error loading profile data.</p>
+    return (
+      <FormWrapper title="Your profile">
+        <p role="alert" className="bd-notice bd-notice-error text-center">
+          Error loading profile data.
+        </p>
+      </FormWrapper>
+    )
   }
 
   return (
-    <main className="p-4">
-      <FormWrapper
-        title="Update Profile"
-        description="Edit your full name and birthdate"
-        showConfetti
-      >
-        <UpdateProfileForm
-          initialName={profileData?.full_name || ''}
-          initialBirthdate={profileData?.birthdate || ''}
-        />
-        <NotificationToggle />
-      </FormWrapper>
-    </main>
+    <FormWrapper
+      title="Your profile"
+      description="Edit your details and choose how BirthDiary looks and reminds you."
+    >
+      <UpdateProfileForm
+        initialName={profileData?.full_name || ''}
+        initialBirthdate={profileData?.birthdate || ''}
+      />
+      <NotificationToggle />
+      <AppearanceSettings />
+      <DangerZone />
+    </FormWrapper>
   )
 }

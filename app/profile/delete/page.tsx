@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import FormWrapper from '@/components/ui/FormWrapper'
 
 export default function DeleteAccountPage() {
   const [loading, setLoading] = useState(false)
@@ -13,64 +15,75 @@ export default function DeleteAccountPage() {
     setLoading(true)
     setError('')
 
-    const res = await fetch('/api/profile/delete', {
-      method: 'DELETE',
-    })
+    try {
+      const res = await fetch('/api/profile/delete', {
+        method: 'DELETE',
+      })
 
-    const data = await res.json()
+      if (res.ok) {
+        router.push('/')
+        return
+      }
 
-    if (!res.ok) {
-      setError(data.error || 'Something went wrong.')
-      setLoading(false)
-      return
+      const data = await res.json().catch(() => null)
+      setError(data?.error || 'Something went wrong.')
+    } catch {
+      setError('Couldn’t reach BirthDiary. Please try again.')
     }
 
-    router.push('/')
+    setLoading(false)
   }
 
   return (
-    <div className="max-w-md mx-auto mt-24 p-6 bg-pink-50 rounded-xl shadow-lg border border-pink-300">
-      <h1 className="text-3xl font-bold mb-6 text-pink-700 flex items-center gap-2">
-        <span role="img" aria-label="warning">
-          ⚠️
-        </span>
-        Delete Account
-      </h1>
+    <FormWrapper>
+      <div className="bd-card border-danger-line p-6 sm:p-8">
+        <h1 className="mb-4 flex items-center gap-2 text-2xl font-extrabold tracking-tight text-fg">
+          <span role="img" aria-label="warning">
+            ⚠️
+          </span>
+          Delete Account
+        </h1>
 
-      <p className="mb-6 text-pink-600 leading-relaxed">
-        This action will <strong className="text-red-600">permanently delete</strong> your account and all your memories stored in BirthDiary. 
-        Please be certain before you proceed.
-      </p>
-
-      <p className="mb-4 text-sm text-pink-700">
-        To confirm, please type <strong className="font-mono text-pink-800">DELETE</strong> in the box below:
-      </p>
-
-      <input
-        type="text"
-        value={confirmationText}
-        onChange={(e) => setConfirmationText(e.target.value.toUpperCase())}
-        placeholder="Type DELETE to confirm"
-        className="w-full mb-6 px-4 py-3 border border-pink-300 rounded-lg text-lg font-mono placeholder-pink-400 focus:outline-none focus:ring-2 focus:ring-pink-400"
-      />
-
-      {error && (
-        <p className="mb-4 text-center text-red-600 font-semibold">
-          {error}
+        <p className="mb-5 text-base leading-7 text-body">
+          This action will <strong className="text-danger-ink">permanently delete</strong> your account and every birthday you saved in BirthDiary.
+          Please be certain before you proceed.
         </p>
-      )}
 
-      <button
-        onClick={handleDelete}
-        disabled={loading || confirmationText !== 'DELETE'}
-        className={`w-full py-3 rounded-lg text-white font-semibold transition ${
-          confirmationText === 'DELETE' && !loading
-            ? 'bg-red-600 hover:bg-red-700 cursor-pointer'
-            : 'bg-red-300 cursor-not-allowed'
-        }`}
-      >
-        {loading ? 'Deleting...' : 'Delete My Account'}
-      </button>
-    </div>
+        <label htmlFor="delete-confirmation" className="bd-label font-medium text-body">
+          <span>
+            To confirm, please type <strong className="font-mono text-fg">DELETE</strong> in the box below:
+          </span>
+        </label>
+
+        <input
+          id="delete-confirmation"
+          type="text"
+          autoComplete="off"
+          value={confirmationText}
+          onChange={(e) => setConfirmationText(e.target.value.toUpperCase())}
+          placeholder="Type DELETE to confirm"
+          className="bd-input mb-5 font-mono"
+        />
+
+        <div role="alert" className="empty:hidden">
+          {error && <p className="bd-notice bd-notice-error mb-4 text-center">{error}</p>}
+        </div>
+
+        <div className="flex flex-col gap-3 sm:flex-row-reverse">
+          <button
+            onClick={handleDelete}
+            disabled={loading || confirmationText !== 'DELETE'}
+            type="button"
+            className="bd-btn bd-btn-danger min-h-12 flex-1"
+          >
+            {loading ? 'Deleting...' : 'Delete My Account'}
+          </button>
+
+          <Link href="/profile" className="bd-btn bd-btn-secondary min-h-12 flex-1">
+            Cancel
+          </Link>
+        </div>
+      </div>
+    </FormWrapper>
   )
 }

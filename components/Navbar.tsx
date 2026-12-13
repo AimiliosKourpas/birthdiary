@@ -7,6 +7,17 @@ import LoginLogoutButton from './LoginLogoutButton';
 import ProfileSearch from './ProfileSearch';
 import { usePathname } from 'next/navigation';
 import InstallInstructions from './InstallInstructions';
+import ThemeToggle from './ThemeToggle';
+import { useAuth } from './AuthContext';
+
+const PUBLIC_LINKS = [{ href: '/about', label: 'About' }];
+
+const SIGNED_IN_LINKS = [
+  { href: '/', label: 'Home' },
+  { href: '/add-friend', label: 'Add Birthday' },
+  { href: '/profile', label: 'Profile' },
+  { href: '/about', label: 'About' },
+];
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -16,7 +27,13 @@ export default function Navbar() {
   const [showInstallPopup, setShowInstallPopup] = useState(false);
 
   const pathname = usePathname();
+  const { user, loading } = useAuth();
   const isHome = pathname === '/';
+
+  // Pages that need an account are only offered to signed-in users.
+  // While the session is still being checked, show the public links.
+  const signedIn = !loading && !!user;
+  const navLinks = signedIn ? SIGNED_IN_LINKS : PUBLIC_LINKS;
 
   useEffect(() => {
     setHasMounted(true);
@@ -29,33 +46,47 @@ export default function Navbar() {
     setShowSearch(false);
   }, [pathname]);
 
-  const navLinks = [
-    { href: '/', label: 'Home' },
-    { href: '/profile', label: 'Profile' },
-    { href: '/about', label: 'About' },
-    { href: '/add-friend', label: 'Add Birthday' },
-  ];
+  // Escape closes whichever panel is open.
+  useEffect(() => {
+    if (!isOpen && !showSearch) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+        setShowSearch(false);
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, showSearch]);
+
+  const brand = (
+    <>
+      <span aria-hidden="true" className="text-2xl leading-none">
+        🎉
+      </span>
+      <span>BirthDiary</span>
+    </>
+  );
+
+  const brandClass =
+    'flex items-center gap-2 text-xl font-extrabold tracking-tight text-brand-ink';
 
   return (
     <>
-      <nav className="sticky top-0 z-50 border-b border-pink-100 bg-pink-50/90 text-pink-900 shadow-sm backdrop-blur-xl">
-        <div className="mx-auto hidden max-w-screen-xl items-center justify-between px-5 py-3 md:flex">
-          {!isHome ? (
-            <Link
-              href="/"
-              className="flex items-center gap-2 text-xl font-black text-pink-600 transition hover:text-pink-700"
-            >
-              <span className="inline-block text-2xl">🎉</span>
-              <span>Birthdiary</span>
-            </Link>
+      <header className="sticky top-0 z-50 border-b border-line bg-page/85 backdrop-blur-xl">
+        <nav aria-label="Main" className="mx-auto flex h-16 max-w-screen-xl items-center justify-between gap-3 px-4 sm:px-6">
+          {isHome ? (
+            <div className={`${brandClass} select-none`}>{brand}</div>
           ) : (
-            <div className="flex items-center gap-2 text-xl font-black text-pink-600 select-none">
-              <span className="inline-block text-2xl">🎉</span>
-              <span>Birthdiary</span>
-            </div>
+            <Link href="/" className={brandClass}>
+              {brand}
+            </Link>
           )}
 
-          <div className="flex items-center gap-2 rounded-full bg-white/70 px-2 py-1 shadow-sm">
+          {/* Desktop links */}
+          <div className="hidden items-center gap-1 md:flex">
             {navLinks.map(({ href, label }) => {
               const active = pathname === href;
 
@@ -63,84 +94,86 @@ export default function Navbar() {
                 <Link
                   key={href}
                   href={href}
-                  className={`rounded-full px-4 py-2 text-sm font-black transition ${
-                    active
-                      ? 'bg-pink-500 text-white shadow-sm'
-                      : 'text-pink-800 hover:bg-pink-100'
+                  aria-current={active ? 'page' : undefined}
+                  className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+                    active ? 'bg-soft text-brand-ink' : 'text-body hover:bg-soft hover:text-fg'
                   }`}
                 >
                   {label}
                 </Link>
               );
             })}
-
-            <div className="relative">
-              <button
-                onClick={() => setShowSearch((prev) => !prev)}
-                className={`flex h-9 w-9 items-center justify-center rounded-full transition ${
-                  showSearch
-                    ? 'bg-purple-100 text-purple-600'
-                    : 'text-pink-700 hover:bg-pink-100'
-                }`}
-                aria-label="Toggle search"
-                type="button"
-              >
-                <Search className="h-5 w-5" />
-              </button>
-
-              {showSearch && (
-                <div className="absolute right-0 top-12 z-50 w-72">
-                  <ProfileSearch />
-                </div>
-              )}
-            </div>
           </div>
 
-          <div>
+          {/* Desktop actions */}
+          <div className="hidden items-center gap-2 md:flex">
+            {signedIn && (
+              <div className="relative">
+                <button
+                  onClick={() => setShowSearch((prev) => !prev)}
+                  className="bd-icon-btn h-10 w-10"
+                  aria-label="Find people on BirthDiary"
+                  aria-expanded={showSearch}
+                  type="button"
+                >
+                  <Search className="h-5 w-5" aria-hidden="true" />
+                </button>
+
+                {showSearch && (
+                  <div className="absolute right-0 top-12 z-50 w-80">
+                    <ProfileSearch autoFocus />
+                  </div>
+                )}
+              </div>
+            )}
+
+            <ThemeToggle />
             <LoginLogoutButton />
           </div>
-        </div>
 
-        <div className="mx-auto flex max-w-screen-xl items-center justify-between px-4 py-3 md:hidden">
-          {!isHome ? (
-            <Link
-              href="/"
-              className="flex items-center gap-2 text-lg font-black text-pink-600"
-            >
-              <span>🎉</span>
-              <span>Birthdiary</span>
-            </Link>
-          ) : (
-            <div className="flex items-center gap-2 text-lg font-black text-pink-600 select-none">
-              <span>🎉</span>
-              <span>Birthdiary</span>
-            </div>
-          )}
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowSearch((prev) => !prev)}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-pink-600 shadow-sm ring-1 ring-pink-100"
-              aria-label="Toggle search"
-              type="button"
-            >
-              <Search className="h-5 w-5" />
-            </button>
+          {/* Mobile actions */}
+          <div className="flex items-center gap-2 md:hidden">
+            {signedIn && (
+              <button
+                onClick={() => {
+                  setShowSearch((prev) => !prev);
+                  setIsOpen(false);
+                }}
+                className="bd-icon-btn"
+                aria-label="Find people on BirthDiary"
+                aria-expanded={showSearch}
+                type="button"
+              >
+                <Search className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
 
             <button
-              onClick={() => setIsOpen((prev) => !prev)}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-pink-600 shadow-sm ring-1 ring-pink-100"
-              aria-label="Toggle menu"
+              onClick={() => {
+                setIsOpen((prev) => !prev);
+                setShowSearch(false);
+              }}
+              className="bd-icon-btn"
+              aria-label={isOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={isOpen}
+              aria-controls="mobile-menu"
               type="button"
             >
-              {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              {isOpen ? (
+                <X className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              )}
             </button>
           </div>
-        </div>
+        </nav>
 
         {isOpen && (
-          <div className="border-t border-pink-100 bg-white/95 px-4 pb-4 pt-2 shadow-sm md:hidden">
-            <div className="flex flex-col gap-2">
+          <div
+            id="mobile-menu"
+            className="border-t border-line bg-surface px-4 pb-5 pt-3 shadow-lg md:hidden"
+          >
+            <div className="flex flex-col gap-1">
               {navLinks.map(({ href, label }) => {
                 const active = pathname === href;
 
@@ -148,10 +181,9 @@ export default function Navbar() {
                   <Link
                     key={href}
                     href={href}
-                    className={`rounded-2xl px-4 py-3 text-sm font-black transition ${
-                      active
-                        ? 'bg-pink-500 text-white'
-                        : 'text-pink-700 hover:bg-pink-50'
+                    aria-current={active ? 'page' : undefined}
+                    className={`rounded-2xl px-4 py-3 text-base font-semibold transition-colors ${
+                      active ? 'bg-soft text-brand-ink' : 'text-body hover:bg-soft'
                     }`}
                     onClick={() => setIsOpen(false)}
                   >
@@ -166,25 +198,30 @@ export default function Navbar() {
                     setShowInstallPopup(true);
                     setIsOpen(false);
                   }}
-                  className="flex items-center gap-2 rounded-2xl px-4 py-3 text-left text-sm font-black text-purple-600 hover:bg-purple-50"
+                  className="flex items-center gap-2 rounded-2xl px-4 py-3 text-left text-base font-semibold text-body hover:bg-soft"
                   type="button"
                 >
-                  <Download className="h-4 w-4" />
+                  <Download className="h-4 w-4" aria-hidden="true" />
                   Install App
                 </button>
               )}
 
-              <div className="pt-2" onClick={() => setIsOpen(false)}>
-                <LoginLogoutButton />
+              <div className="mt-3 flex items-center justify-between gap-3 border-t border-line px-1 pt-4">
+                <span className="text-sm font-semibold text-muted">Theme</span>
+                <ThemeToggle showLabels />
+              </div>
+
+              <div className="mt-4 px-1" onClick={() => setIsOpen(false)}>
+                <LoginLogoutButton fullWidth />
               </div>
             </div>
           </div>
         )}
-      </nav>
+      </header>
 
-      {showSearch && (
-        <div className="sticky top-[65px] z-40 border-b border-pink-100 bg-white/95 px-4 py-3 shadow-sm md:hidden">
-          <ProfileSearch />
+      {showSearch && signedIn && (
+        <div className="sticky top-16 z-40 border-b border-line bg-surface px-4 py-3 shadow-sm md:hidden">
+          <ProfileSearch autoFocus />
         </div>
       )}
 

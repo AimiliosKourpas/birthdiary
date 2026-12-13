@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
+import { isMissingTable } from '@/lib/email/preferences';
 
-export async function GET(req: Request) {
+export async function GET() {
   const supabase = await createClient();
 
   const {
@@ -13,29 +14,36 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  let { data, error } = await supabase
+  const { data, error } = await supabase
     .from('profile_settings')
     .select('notifications_enabled')
     .eq('user_id', user.id)
-    .single();
+    .maybeSingle();
 
   if (error) {
-    if (error.code === 'PGRST116' || error.message.includes('No rows found') || error.details?.includes('Results contain 0 rows')) {
-      const { error: insertError } = await supabase
-        .from('profile_settings')
-        .insert({ user_id: user.id, notifications_enabled: true });
-
-      if (insertError) {
-        return NextResponse.json({ error: insertError.message }, { status: 500 });
-      }
-
-      return NextResponse.json({ notifications_enabled: true });
-    }
-
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ notifications_enabled: data?.notifications_enabled });
+  // No row means the person never chose. Report reminders as off, which is
+  // what the reminder job does for them, and leave the choice to them:
+  // looking at a settings page must not switch emails on.
+  const { data: preferences, error: preferencesError } = await supabase
+    .from('email_preferences')
+    .select('early_reminders')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (preferencesError && !isMissingTable(preferencesError)) {
+    return NextResponse.json({ error: preferencesError.message }, { status: 500 });
+  }
+
+  return NextResponse.json({
+    notifications_enabled: data?.notifications_enabled ?? false,
+    // Whether the person has ever chosen. If not, the home page asks.
+    configured: data !== null,
+    // null: not available yet, so the page does not offer it.
+    early_reminders: preferencesError ? null : (preferences?.early_reminders ?? false),
+  });
 }
 
 export async function POST(req: Request) {
@@ -49,6 +57,20 @@ export async function POST(req: Request) {
 
   if (authError || !user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  // Each choice is saved on its own, so changing one never touches the other.
+  if (typeof body.early_reminders === 'boolean') {
+    const { error } = await supabase
+      .from('email_preferences')
+      .upsert(
+        { user_id: user.id, early_reminders: body.early_reminders },
+        { onConflict: 'user_id' }
+      );
+
+    return error
+      ? NextResponse.json({ error: error.message }, { status: 500 })
+      : NextResponse.json({ success: true });
   }
 
   const { enabled } = body;

@@ -1,47 +1,41 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   ArrowDownZA,
   ArrowUpAZ,
   CalendarCheck,
+  CalendarClock,
   CalendarDays,
   Filter,
   SortAsc,
   UserMinus,
   UserPlus,
 } from 'lucide-react';
+import type { FilterType } from '@/lib/friends/helpers';
 
-interface Friend {
-  id: string;
-  name: string;
-  birthday: string;
-}
+export type { FilterType };
 
-type FilterType = 'all' | 'thisMonth' | 'today';
-
-type SortType =
+export type SortType =
+  | 'upcoming'
+  | 'upcomingLast'
   | 'nameAsc'
   | 'nameDesc'
-  | 'birthdayMdAsc'
-  | 'birthdayMdDesc'
   | 'ageAsc'
   | 'ageDesc';
 
 interface SortAndFilterProps {
-  friends: Friend[];
   filter: FilterType;
   setFilter: (value: FilterType) => void;
   sort: SortType;
   setSort: (value: SortType) => void;
-  onFilteredFriends: (filtered: Friend[]) => void;
-  searchQuery: string;
 }
 
 const ICONS = {
   filter: Filter,
   calendarDays: CalendarDays,
   calendarCheck: CalendarCheck,
+  calendarClock: CalendarClock,
   arrowUpAZ: ArrowUpAZ,
   arrowDownZA: ArrowDownZA,
   userMinus: UserMinus,
@@ -54,91 +48,175 @@ const OPTIONS = {
     { label: 'All Friends', value: 'all', iconKey: 'filter' as keyof typeof ICONS },
     { label: 'This Month', value: 'thisMonth', iconKey: 'calendarDays' },
     { label: 'Today', value: 'today', iconKey: 'calendarCheck' },
+    { label: 'Upcoming Birthdays', value: 'upcoming', iconKey: 'calendarClock' },
   ] as { label: string; value: FilterType; iconKey: keyof typeof ICONS }[],
   sort: [
+    { label: 'Birthday Soon', value: 'upcoming', iconKey: 'calendarDays' },
+    { label: 'Birthday Later', value: 'upcomingLast', iconKey: 'calendarCheck' },
     { label: 'Name A-Z', value: 'nameAsc', iconKey: 'arrowUpAZ' },
     { label: 'Name Z-A', value: 'nameDesc', iconKey: 'arrowDownZA' },
-    { label: 'Birthday Soon', value: 'birthdayMdAsc', iconKey: 'calendarDays' },
-    { label: 'Birthday Later', value: 'birthdayMdDesc', iconKey: 'calendarCheck' },
     { label: 'Oldest', value: 'ageAsc', iconKey: 'userPlus' },
     { label: 'Youngest', value: 'ageDesc', iconKey: 'userMinus' },
   ] as { label: string; value: SortType; iconKey: keyof typeof ICONS }[],
 };
 
-function useDropdown<T extends string>(value: T, onChange: (v: T) => void) {
+/**
+ * A button that opens a list of choices, following the standard
+ * "select-only listbox" keyboard pattern:
+ *  - Enter, Space or the arrow keys on the button open the list;
+ *  - Up/Down (and Home/End) move between choices;
+ *  - Enter or Space picks the focused choice;
+ *  - Escape closes and returns focus to the button.
+ */
+function Dropdown<T extends string>({
+  label,
+  icon,
+  options,
+  value,
+  onChange,
+  active = false,
+}: {
+  label: string;
+  icon: React.ReactElement;
+  options: { label: string; value: T; iconKey: keyof typeof ICONS }[];
+  value: T;
+  onChange: (value: T) => void;
+  /** Highlights the button, e.g. while a filter is hiding some friends. */
+  active?: boolean;
+}) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const optionRefs = useRef<(HTMLLIElement | null)[]>([]);
+  const listId = useId();
+
+  const selectedIndex = Math.max(
+    0,
+    options.findIndex((option) => option.value === value)
+  );
+  const current = options[selectedIndex];
 
   useEffect(() => {
+    if (!open) return;
+
     const handleClickOutside = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) setOpen(false);
     };
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [open]);
 
-  return {
-    open,
-    toggle: () => setOpen((o) => !o),
-    select: (v: T) => {
-      onChange(v);
-      setOpen(false);
-    },
-    ref,
-    value,
-  };
-}
+  // Keyboard focus follows the highlighted choice while the list is open.
+  useEffect(() => {
+    if (open) optionRefs.current[activeIndex]?.focus();
+  }, [open, activeIndex]);
 
-function IconDropdown<T extends string>({
-  dd,
-  options,
-  icon,
-  label,
-}: {
-  dd: ReturnType<typeof useDropdown<T>>;
-  options: { label: string; value: T; iconKey: keyof typeof ICONS }[];
-  icon: React.ReactElement;
-  label: string;
-}) {
+  function openList() {
+    setActiveIndex(selectedIndex);
+    setOpen(true);
+  }
+
+  function close(returnFocus: boolean) {
+    setOpen(false);
+    if (returnFocus) buttonRef.current?.focus();
+  }
+
+  function select(next: T) {
+    onChange(next);
+    close(true);
+  }
+
+  function onOptionKeyDown(e: React.KeyboardEvent, optionValue: T) {
+    switch (e.key) {
+      case 'ArrowDown':
+        e.preventDefault();
+        setActiveIndex((i) => (i + 1) % options.length);
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        setActiveIndex((i) => (i - 1 + options.length) % options.length);
+        break;
+      case 'Home':
+        e.preventDefault();
+        setActiveIndex(0);
+        break;
+      case 'End':
+        e.preventDefault();
+        setActiveIndex(options.length - 1);
+        break;
+      case 'Enter':
+      case ' ':
+        e.preventDefault();
+        select(optionValue);
+        break;
+      case 'Escape':
+        e.preventDefault();
+        close(true);
+        break;
+      case 'Tab':
+        setOpen(false);
+        break;
+    }
+  }
+
   return (
-    <div className="relative" ref={dd.ref}>
+    <div className="relative" ref={wrapperRef}>
       <button
-        onClick={dd.toggle}
-        className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-purple-600 shadow-md ring-2 ring-purple-100 transition hover:-translate-y-0.5 hover:bg-purple-50 hover:shadow-lg"
+        ref={buttonRef}
+        onClick={() => (open ? close(false) : openList())}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            openList();
+          }
+        }}
+        className={`bd-icon-btn sm:w-auto sm:gap-2 sm:px-4 ${
+          active ? 'border-brand-ink bg-sunk' : ''
+        }`}
         title={label}
         type="button"
-        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-label={`${label}: ${current.label}`}
       >
         {icon}
+        <span className="hidden text-sm font-semibold text-fg sm:inline">{current.label}</span>
       </button>
 
-      {dd.open && (
-        <ul className="absolute right-0 z-50 mt-3 min-w-[210px] overflow-hidden rounded-3xl bg-white p-2 shadow-xl ring-2 ring-pink-100">
-          {options.map(({ label, value, iconKey }) => {
+      {open && (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label={label}
+          className="bd-card absolute left-0 z-50 sm:left-auto sm:right-0 mt-2 min-w-[210px] p-2 shadow-xl"
+        >
+          {options.map(({ label: optionLabel, value: optionValue, iconKey }, index) => {
             const IconComp = ICONS[iconKey];
+            const selected = optionValue === value;
 
             return (
               <li
-                key={value}
-                onClick={() => dd.select(value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    dd.select(value);
-                  }
+                key={optionValue}
+                ref={(el) => {
+                  optionRefs.current[index] = el;
                 }}
-                tabIndex={0}
+                onClick={() => select(optionValue)}
+                onKeyDown={(e) => onOptionKeyDown(e, optionValue)}
+                onMouseEnter={() => setActiveIndex(index)}
+                tabIndex={-1}
                 role="option"
-                aria-selected={value === dd.value}
-                className={`flex cursor-pointer items-center gap-2 rounded-2xl px-3 py-2.5 text-sm font-bold transition ${
-                  value === dd.value
-                    ? 'bg-gradient-to-r from-pink-500 to-rose-400 text-white shadow-sm'
-                    : 'text-slate-700 hover:bg-pink-50'
+                aria-selected={selected}
+                className={`flex cursor-pointer items-center gap-2 rounded-2xl px-3 py-2.5 text-sm font-semibold outline-none transition-colors focus-visible:outline-none ${
+                  selected
+                    ? 'bg-brand text-on-brand'
+                    : 'text-body hover:bg-soft focus:bg-soft focus:text-fg'
                 }`}
               >
-                <IconComp className="h-4 w-4" />
-                {label}
+                <IconComp className="h-4 w-4" aria-hidden="true" />
+                {optionLabel}
               </li>
             );
           })}
@@ -149,78 +227,28 @@ function IconDropdown<T extends string>({
 }
 
 export default function SortAndFilter({
-  friends,
   filter,
   setFilter,
   sort,
   setSort,
-  onFilteredFriends,
-  searchQuery,
 }: SortAndFilterProps) {
-  const filterDD = useDropdown(filter, setFilter);
-  const sortDD = useDropdown(sort, setSort);
-
-  useEffect(() => {
-    const today = new Date();
-
-    const filtered = friends
-      .filter((f) => {
-        const bd = new Date(f.birthday);
-
-        if (filter === 'today') {
-          return bd.getDate() === today.getDate() && bd.getMonth() === today.getMonth();
-        }
-
-        if (filter === 'thisMonth') {
-          return bd.getMonth() === today.getMonth();
-        }
-
-        return true;
-      })
-      .filter((f) => f.name.toLowerCase().includes(searchQuery.toLowerCase()))
-      .sort((a, b) => {
-        const aD = new Date(a.birthday);
-        const bD = new Date(b.birthday);
-
-        switch (sort) {
-          case 'nameAsc':
-            return a.name.localeCompare(b.name);
-          case 'nameDesc':
-            return b.name.localeCompare(a.name);
-          case 'birthdayMdAsc':
-            return aD.getMonth() === bD.getMonth()
-              ? aD.getDate() - bD.getDate()
-              : aD.getMonth() - bD.getMonth();
-          case 'birthdayMdDesc':
-            return aD.getMonth() === bD.getMonth()
-              ? bD.getDate() - aD.getDate()
-              : bD.getMonth() - aD.getMonth();
-          case 'ageAsc':
-            return aD.getTime() - bD.getTime();
-          case 'ageDesc':
-            return bD.getTime() - aD.getTime();
-          default:
-            return 0;
-        }
-      });
-
-    onFilteredFriends(filtered);
-  }, [friends, filter, sort, searchQuery, onFilteredFriends]);
-
   return (
-    <div className="flex w-full items-center gap-2 sm:w-auto">
-      <IconDropdown
-        dd={filterDD}
-        options={OPTIONS.filter}
-        icon={<Filter className="h-5 w-5" />}
+    <div className="flex items-center gap-2">
+      <Dropdown
         label="Filter friends"
+        icon={<Filter className="h-5 w-5" aria-hidden="true" />}
+        options={OPTIONS.filter}
+        value={filter}
+        onChange={setFilter}
+        active={filter !== 'all'}
       />
 
-      <IconDropdown
-        dd={sortDD}
-        options={OPTIONS.sort}
-        icon={<SortAsc className="h-5 w-5" />}
+      <Dropdown
         label="Sort friends"
+        icon={<SortAsc className="h-5 w-5" aria-hidden="true" />}
+        options={OPTIONS.sort}
+        value={sort}
+        onChange={setSort}
       />
     </div>
   );

@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { CheckCircle, XCircle, UserPlus, ArrowLeft, Cake, Heart } from 'lucide-react';
 import Link from 'next/link';
 import FormWrapper from '@/components/ui/FormWrapper';
-import { Card, CardContent } from '@/components/ui/card';
 import CustomDatePicker from '@/components/ui/DatePicker';
+import { formatDateOnly, fromLocalDate } from '@/lib/birthdays';
 
 export default function AddFriendForm() {
   const [name, setName] = useState('');
@@ -16,20 +16,22 @@ export default function AddFriendForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true);
     setError(null);
     setSuccess(false);
+
+    if (!birthday) {
+      setError('Please choose a birth date.');
+      return;
+    }
+
+    setLoading(true);
 
     try {
       const res = await fetch('/api/friends/add', {
         method: 'POST',
         body: JSON.stringify({
           name,
-          birthday: birthday
-            ? `${birthday.getFullYear()}-${String(birthday.getMonth() + 1).padStart(2, '0')}-${String(
-                birthday.getDate()
-              ).padStart(2, '0')}`
-            : null,
+          birthday: formatDateOnly(fromLocalDate(birthday)),
         }),
         headers: { 'Content-Type': 'application/json' },
       });
@@ -51,104 +53,93 @@ export default function AddFriendForm() {
   }
 
   return (
-    <FormWrapper
-      title="Add a Birthday"
-      description="A tiny note for someone you don’t want to forget."
-      showConfetti
-    >
-      <Card className="overflow-hidden rounded-[2rem] border-2 border-pink-100 bg-white shadow-lg">
-        <CardContent className="p-0">
-          <div className="relative overflow-hidden bg-gradient-to-br from-pink-100 via-yellow-50 to-purple-100 px-6 py-7">
-            <div className="absolute right-6 top-6 text-2xl">🎉</div>
-            <div className="absolute bottom-5 right-8 text-2xl">✨</div>
+    <FormWrapper showConfetti>
+      <div className="bd-card overflow-hidden">
+        <div className="relative border-b border-line bg-soft px-6 py-7">
+          <Link
+            href="/"
+            className="bd-btn bd-btn-secondary relative mb-6 min-h-9 px-4 py-1.5"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to diary
+          </Link>
 
-            <Link
-              href="/"
-              className="relative mb-6 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-black text-pink-600 shadow-sm transition hover:-translate-y-0.5 hover:bg-pink-50"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back to diary
-            </Link>
-
-            <div className="relative text-center">
-              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white text-pink-500 shadow-md">
-                <Cake className="h-8 w-8" />
-              </div>
-
-              <h2 className="text-3xl font-black text-slate-900">
-                Add someone special
-              </h2>
-
-              <p className="mx-auto mt-2 max-w-sm text-sm font-semibold leading-6 text-slate-600">
-                Save their birthday here and keep their special day close.
-              </p>
+          <div className="relative text-center">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-surface text-brand-ink shadow-sm">
+              <Cake className="h-7 w-7" aria-hidden="true" />
             </div>
+
+            <h1 className="text-2xl font-extrabold tracking-tight text-fg sm:text-3xl">
+              Add someone special
+            </h1>
+
+            <p className="mx-auto mt-2 max-w-sm text-base leading-7 text-body">
+              Save their birthday here and keep their special day close.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-5 px-6 py-7">
+          <div>
+            <label htmlFor="friend-name" className="bd-label">
+              Friend’s name
+            </label>
+            <input
+              id="friend-name"
+              type="text"
+              placeholder="e.g. Alice Johnson"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              className="bd-input"
+            />
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6 px-6 py-7">
-            <div>
-              <label className="mb-2 block text-sm font-black text-pink-600">
-                Friend’s name
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Alice Johnson"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                className="h-12 w-full rounded-full border-2 border-pink-100 bg-pink-50/60 px-5 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-pink-300 focus:bg-white focus:ring-4 focus:ring-pink-100"
-              />
-            </div>
+          <div>
+            <span id="friend-birthday-label" className="bd-label">
+              Date of birth
+            </span>
+            <CustomDatePicker
+              name="birthday"
+              selectedDate={birthday}
+              onChange={setBirthday}
+              labelId="friend-birthday-label"
+              required
+            />
+          </div>
 
-            <div>
-              <label className="mb-2 block text-sm font-black text-purple-600">
-                Date of birth
-              </label>
-              <CustomDatePicker
-                name="birthday"
-                selectedDate={birthday}
-                onChange={setBirthday}
-                required
-              />
-            </div>
+          <button type="submit" disabled={loading} className="bd-btn bd-btn-primary min-h-12 w-full">
+            <UserPlus className="h-4 w-4" aria-hidden="true" />
+            {loading ? 'Adding...' : 'Add to my diary'}
+          </button>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex h-13 min-h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-pink-500 to-rose-400 px-5 py-3 text-sm font-black text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <UserPlus className="h-4 w-4" />
-              {loading ? 'Adding...' : 'Add to my diary'}
-            </button>
-
+          <div role="status" aria-live="polite" className="empty:hidden">
             {success && (
-              <div className="rounded-3xl border-2 border-green-100 bg-green-50 px-4 py-3">
-                <p className="flex flex-wrap items-center gap-2 text-sm font-black text-green-700">
-                  <CheckCircle className="h-4 w-4" />
-                  Added beautifully.
-                  <Link href="/" className="text-pink-600 underline decoration-2 underline-offset-4">
-                    See your diary
-                  </Link>
-                </p>
-              </div>
+              <p className="bd-notice bd-notice-success flex flex-wrap items-center gap-2">
+                <CheckCircle className="h-4 w-4" aria-hidden="true" />
+                Added beautifully.
+                <Link href="/" className="bd-link">
+                  See your diary
+                </Link>
+              </p>
             )}
+          </div>
 
+          <div role="alert" className="empty:hidden">
             {error && (
-              <div className="rounded-3xl border-2 border-red-100 bg-red-50 px-4 py-3">
-                <p className="flex items-center gap-2 text-sm font-black text-red-700">
-                  <XCircle className="h-4 w-4" />
-                  {error}
-                </p>
-              </div>
+              <p className="bd-notice bd-notice-error flex items-center gap-2">
+                <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {error}
+              </p>
             )}
+          </div>
 
-            <div className="flex items-center justify-center gap-2 text-xs font-bold text-slate-400">
-              <Heart className="h-3.5 w-3.5 fill-pink-300 text-pink-300" />
-              Birthdays feel better when remembered.
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+          <p className="flex items-center justify-center gap-2 text-xs font-medium text-muted">
+            <Heart className="h-3.5 w-3.5 fill-current text-berry" aria-hidden="true" />
+            Birthdays feel better when remembered.
+          </p>
+        </form>
+      </div>
     </FormWrapper>
   );
 }

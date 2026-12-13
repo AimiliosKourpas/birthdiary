@@ -1,51 +1,34 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, Heart } from 'lucide-react';
+import { ArrowRight, BookHeart, Heart } from 'lucide-react';
 
 export default function AuthButtons({
   isLoggedIn,
 }: {
   isLoggedIn: boolean;
 }) {
-  if (isLoggedIn) return null;
+  if (isLoggedIn) {
+    return (
+      <div className="flex justify-center">
+        <Link href="/" className="bd-btn bd-btn-primary px-6">
+          <BookHeart className="h-4 w-4" aria-hidden="true" />
+          Open my diary
+        </Link>
+      </div>
+    );
+  }
 
   return (
-    <div className="mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
-      <Link
-        href="/signup"
-        className="
-          inline-flex items-center gap-2
-          rounded-full
-          bg-gradient-to-r from-pink-500 to-rose-400
-          px-6 py-3
-          text-sm font-black text-white
-          shadow-md
-          transition-all
-          hover:-translate-y-0.5
-          hover:shadow-lg
-        "
-      >
-        <Heart className="h-4 w-4 fill-white" />
+    <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-center">
+      <Link href="/signup" className="bd-btn bd-btn-primary px-6">
+        <Heart className="h-4 w-4 fill-current" aria-hidden="true" />
         Create your diary
       </Link>
 
-      <Link
-        href="/login"
-        className="
-          inline-flex items-center gap-2
-          rounded-full
-          border-2 border-pink-200
-          bg-white
-          px-6 py-3
-          text-sm font-black text-pink-600
-          shadow-sm
-          transition-all
-          hover:bg-pink-50
-        "
-      >
+      <Link href="/login" className="bd-btn bd-btn-secondary px-6">
         Sign in
-        <ArrowRight className="h-4 w-4" />
+        <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </Link>
     </div>
   );

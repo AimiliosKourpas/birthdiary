@@ -1,5 +1,10 @@
 import ConfettiBackground from "./ConfettiBackground";
 
+/**
+ * Page shell for the form screens (login, sign up, add birthday, profile):
+ * the themed page background, an optional heading, and a narrow centred
+ * column. The cards themselves are passed in as children.
+ */
 export default function FormWrapper({
   children,
   title,
@@ -12,17 +17,21 @@ export default function FormWrapper({
   showConfetti?: boolean;
 }) {
   return (
-<div className="min-h-screen flex justify-center p-4 pt-6">      {showConfetti && <ConfettiBackground />}
+    <main className="bd-page">
+      {showConfetti && <ConfettiBackground />}
 
-      <div className="relative z-10 max-w-md w-full rounded-2xl p-6 shadow-xl border border-pink-100 bg-gradient-to-br from-white via-rose-50 to-blue-50">
-        {title && (
-          <h1 className="text-3xl font-bold text-pink-600 text-center mb-2">{title}</h1>
+      <div className="relative z-10 mx-auto w-full max-w-md">
+        {(title || description) && (
+          <header className="mb-6 text-center">
+            {title && (
+              <h1 className="text-3xl font-extrabold tracking-tight text-fg">{title}</h1>
+            )}
+            {description && <p className="mt-2 text-base text-body">{description}</p>}
+          </header>
         )}
-        {description && (
-          <p className="text-sm text-gray-600 text-center mb-6">{description}</p>
-        )}
-        {children}
+
+        <div className="space-y-5">{children}</div>
       </div>
-    </div>
+    </main>
   );
 }

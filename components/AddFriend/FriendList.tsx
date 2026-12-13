@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import FriendItem from './FriendItem';
-import { Cake, PlusCircle, Sparkles } from 'lucide-react';
+import { Cake, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
+import { UPCOMING_DAYS, type FilterType } from '@/lib/friends/helpers';
 
 interface Friend {
   id: string;
@@ -13,19 +14,47 @@ interface Friend {
 
 interface FriendListProps {
   friends: Friend[];
+  /** How many birthdays the user has in total, before search and filters. */
+  totalCount?: number;
   editingId: string | null;
   setEditingId: (id: string | null) => void;
   fetchFriends: () => void;
+  filter?: FilterType;
+  /** Clears the search and the filter. */
+  onShowAll?: () => void;
 }
+
+const TITLES: Record<FilterType, string> = {
+  all: 'Birthday list',
+  thisMonth: 'Birthdays this month',
+  today: 'Birthdays today',
+  upcoming: 'Upcoming birthdays',
+};
+
+const NOTHING_FOUND: Record<FilterType, { title: string; text: string }> = {
+  all: { title: 'No birthdays match 🔎', text: 'Try a different search.' },
+  thisMonth: {
+    title: 'Nothing this month 🗓️',
+    text: 'No birthdays match in this calendar month.',
+  },
+  today: { title: 'No birthdays today 🌸', text: 'Nobody in this list is celebrating today.' },
+  upcoming: {
+    title: 'All quiet for now 🌙',
+    text: `No birthdays match in the next ${UPCOMING_DAYS} days.`,
+  },
+};
 
 const INITIAL_VISIBLE = 8;
 const LOAD_STEP = 8;
 
 export default function FriendList({
   friends,
+  totalCount = friends.length,
   editingId,
   setEditingId,
   fetchFriends,
+  filter = 'all',
+  onShowAll,
 }: FriendListProps) {
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
   const loaderRef = useRef<HTMLDivElement | null>(null);
@@ -70,45 +99,45 @@ export default function FriendList({
   }, [hasMore, friends.length]);
 
   return (
-    <section className="mt-6">
-      {friends.length === 0 ? (
-        <div className="rounded-[2rem] border-2 border-dashed border-pink-200 bg-gradient-to-br from-pink-50 via-yellow-50 to-purple-50 px-6 py-12 text-center shadow-sm">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white text-pink-500 shadow-md">
-            <Cake className="h-8 w-8" />
+    <section aria-label="Birthday list">
+      {friends.length === 0 && totalCount > 0 ? (
+        <div role="status" className="bd-card border-dashed px-6 py-10 text-center">
+          <h2 className="text-xl font-bold text-fg">{NOTHING_FOUND[filter].title}</h2>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-body">
+            {NOTHING_FOUND[filter].text}
+          </p>
+          {onShowAll && (
+            <button type="button" onClick={onShowAll} className="bd-btn bd-btn-secondary mt-5">
+              Show all friends
+            </button>
+          )}
+        </div>
+      ) : friends.length === 0 ? (
+        <div className="bd-card border-dashed px-6 py-12 text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-soft text-brand-ink">
+            <Cake className="h-8 w-8" aria-hidden="true" />
           </div>
 
-          <h3 className="text-2xl font-black text-slate-900">
+          <h2 className="text-2xl font-extrabold tracking-tight text-fg">
             Your birthday diary is empty 🎈
-          </h3>
+          </h2>
 
-          <p className="mx-auto mt-3 max-w-sm text-sm font-semibold leading-6 text-slate-500">
+          <p className="mx-auto mt-3 max-w-sm text-base leading-7 text-body">
             Add your first friend and start filling this little diary with special days.
           </p>
 
-          <Link
-            href="/add-friend"
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-pink-500 px-6 py-3 text-sm font-black text-white shadow-md transition hover:-translate-y-0.5 hover:bg-pink-600 hover:shadow-lg"
-          >
-            <PlusCircle className="h-4 w-4" />
+          <Link href="/add-friend" className="bd-btn bd-btn-primary mt-6 px-6">
+            <PlusCircle className="h-4 w-4" aria-hidden="true" />
             Add first birthday
           </Link>
         </div>
       ) : (
         <>
-          <div className="mb-4 flex items-center justify-between rounded-3xl bg-white/70 px-5 py-4 shadow-sm ring-2 ring-pink-100">
-            <div>
-              <p className="text-sm font-black text-pink-600">
-                Birthday list
-              </p>
-              <p className="text-xs font-semibold text-slate-500">
-                Showing {visibleFriends.length} of {friends.length}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 rounded-full bg-yellow-100 px-3 py-2 text-xs font-black text-yellow-700">
-              <Sparkles className="h-4 w-4" />
-              Keep scrolling
-            </div>
+          <div className="mb-3 flex items-baseline justify-between px-1">
+            <h2 className="text-lg font-bold text-fg">{TITLES[filter]}</h2>
+            <p className="text-sm text-muted">
+              Showing {visibleFriends.length} of {friends.length}
+            </p>
           </div>
 
           <ul className="space-y-4">
@@ -126,16 +155,17 @@ export default function FriendList({
           {hasMore && (
             <div
               ref={loaderRef}
-              className="flex justify-center py-8 text-sm font-black text-pink-500"
+              role="status"
+              className="flex justify-center py-8 text-sm font-semibold text-muted"
             >
               Loading more birthdays... 🎂
             </div>
           )}
 
           {!hasMore && friends.length > INITIAL_VISIBLE && (
-            <div className="py-8 text-center text-sm font-black text-purple-500">
+            <p className="py-8 text-center text-sm font-semibold text-muted">
               You reached the end of your birthday diary ✨
-            </div>
+            </p>
           )}
         </>
       )}

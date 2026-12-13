@@ -1,16 +1,21 @@
-import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import FormWrapper from "@/components/ui/FormWrapper";
 
 export default function ErrorPage() {
   return (
-    <div className="h-screen flex flex-col items-center justify-center text-center px-4">
-      <h1 className="text-2xl font-semibold mb-4">Oops! Something went wrong</h1>
-      <p className="text-muted-foreground mb-6">
-        We couldn&apos;t verify your login. The link may have expired or is invalid.
-      </p>
-      <Link href="/login">
-        <Button variant="outline">Back to Login</Button>
-      </Link>
-    </div>
+    <FormWrapper>
+      <div className="bd-card p-8 text-center">
+        <div aria-hidden="true" className="mb-3 text-5xl">🎈</div>
+        <h1 className="text-2xl font-extrabold tracking-tight text-fg">
+          Oops! Something went wrong
+        </h1>
+        <p className="mt-3 text-base leading-7 text-body">
+          We couldn&apos;t verify your login. The link may have expired or is invalid.
+        </p>
+        <Link href="/login" className="bd-btn bd-btn-primary mt-6 px-6">
+          Back to Login
+        </Link>
+      </div>
+    </FormWrapper>
   );
 }

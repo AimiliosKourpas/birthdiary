@@ -4,7 +4,7 @@ export async function fetchFriends(): Promise<Friend[]> {
   const res = await fetch('/api/friends/list');
   const result = await res.json();
   if (!res.ok) throw new Error(result.error || 'Failed to fetch');
-  return result.friends.map((f: any) => ({ ...f, id: String(f.id) }));
+  return result.friends.map((f: Friend) => ({ ...f, id: String(f.id) }));
 }
 
 export async function addFriend(name: string, birthday: string): Promise<void> {

@@ -5,6 +5,7 @@ import DatePicker from 'react-datepicker';
 import { CalendarDays, ChevronDown } from 'lucide-react';
 import 'react-datepicker/dist/react-datepicker.css';
 import { cn } from '@/lib/utils';
+import { formatDateOnly, fromLocalDate, parseDateOnly, toLocalDate } from '@/lib/birthdays';
 
 type CustomDatePickerProps = {
   name: string;
@@ -12,56 +13,52 @@ type CustomDatePickerProps = {
   onChange: (date: Date | null) => void;
   placeholder?: string;
   required?: boolean;
+  /** id of the visible <label> element that names this field. */
+  labelId?: string;
 };
 
 type DateInputProps = {
   value?: string;
   onClick?: () => void;
+  onKeyDown?: (event: React.KeyboardEvent<HTMLElement>) => void;
   placeholder?: string;
+  labelId?: string;
 };
 
+// Both directions go through lib/birthdays.ts, which never touches UTC, so
+// the day picked is exactly the day shown and stored.
 function toInputDate(date: Date | null) {
-  if (!date) return '';
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
-    date.getDate()
-  ).padStart(2, '0')}`;
+  return date ? formatDateOnly(fromLocalDate(date)) : '';
 }
 
 function fromInputDate(value: string) {
-  if (!value) return null;
-  const [year, month, day] = value.split('-').map(Number);
-  return new Date(year, month - 1, day);
+  const parsed = parseDateOnly(value);
+  return parsed ? toLocalDate(parsed) : null;
 }
 
 const BirthdayDateInput = forwardRef<HTMLButtonElement, DateInputProps>(
-  ({ value, onClick, placeholder }, ref) => {
+  ({ value, onClick, onKeyDown, placeholder, labelId }, ref) => {
+    const valueId = labelId ? `${labelId}-value` : undefined;
+
     return (
       <button
         ref={ref}
         type="button"
         onClick={onClick}
-        className={cn(
-          'group flex min-h-12 w-full items-center justify-between rounded-full border-2 border-pink-200 bg-white px-5 py-3 text-left shadow-sm transition',
-          'hover:border-pink-300 hover:bg-pink-50/50',
-          'focus:outline-none focus:ring-4 focus:ring-pink-100'
-        )}
+        onKeyDown={onKeyDown}
+        aria-haspopup="dialog"
+        aria-labelledby={labelId && valueId ? `${labelId} ${valueId}` : undefined}
+        className="bd-input flex items-center justify-between gap-3 text-left"
       >
         <span className="flex min-w-0 items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-pink-100 text-pink-500">
-            <CalendarDays className="h-5 w-5" />
-          </span>
+          <CalendarDays className="h-5 w-5 shrink-0 text-brand-ink" aria-hidden="true" />
 
-          <span
-            className={cn(
-              'truncate text-sm font-black',
-              value ? 'text-slate-800' : 'text-slate-400'
-            )}
-          >
+          <span id={valueId} className={cn('truncate', value ? 'text-fg' : 'text-muted')}>
             {value || placeholder || 'Choose a birthdate...'}
           </span>
         </span>
 
-        <ChevronDown className="h-5 w-5 shrink-0 text-pink-400" />
+        <ChevronDown className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
       </button>
     );
   }
@@ -75,6 +72,7 @@ export default function CustomDatePicker({
   onChange,
   placeholder = 'Choose a birthdate...',
   required = false,
+  labelId,
 }: CustomDatePickerProps) {
   return (
     <>
@@ -84,9 +82,13 @@ export default function CustomDatePicker({
         name={name}
         value={toInputDate(selectedDate)}
         onChange={(e) => onChange(fromInputDate(e.target.value))}
-        required={required}
+        // Not `required`: on desktop this input is hidden, and browsers
+        // silently refuse to submit a form with a hidden required field.
+        // The forms check for a missing date and show a message instead.
+        aria-required={required}
         max={toInputDate(new Date())}
-        className="block min-h-12 w-full rounded-full border-2 border-pink-200 bg-white px-5 py-3 text-sm font-black text-slate-700 shadow-sm outline-none transition focus:border-pink-300 focus:ring-4 focus:ring-pink-100 sm:hidden"
+        aria-labelledby={labelId}
+        className="bd-input sm:hidden"
       />
 
       {/* Desktop/tablet: pretty calendar */}
@@ -100,14 +102,13 @@ export default function CustomDatePicker({
           showYearDropdown
           dropdownMode="select"
           maxDate={new Date()}
-          required={required}
           showPopperArrow={false}
           calendarClassName="birthdiary-calendar"
           popperClassName="birthdiary-datepicker-popper"
           wrapperClassName="w-full"
           shouldCloseOnSelect
           popperPlacement="bottom-start"
-          customInput={<BirthdayDateInput placeholder={placeholder} />}
+          customInput={<BirthdayDateInput placeholder={placeholder} labelId={labelId} />}
         />
       </div>
     </>

@@ -1,123 +1,135 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { UserPlus, Cake, Mail, Lock, UserRound } from 'lucide-react';
+import { useState, useTransition } from 'react';
+import { UserPlus, Cake, Mail, Lock, UserRound, XCircle } from 'lucide-react';
 import { signup } from '@/lib/auth-actions';
 import FormWrapper from '@/components/ui/FormWrapper';
 import CustomDatePicker from '@/components/ui/DatePicker';
+import { formatDateOnly, fromLocalDate } from '@/lib/birthdays';
 
 export function SignUpForm() {
   const [birthdate, setBirthdate] = useState<Date | null>(null);
+  const [error, setError] = useState('');
+  const [isPending, startTransition] = useTransition();
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError('');
+
+    if (!birthdate) {
+      setError('Please choose your birth date.');
+      return;
+    }
+
+    const formData = new FormData(e.currentTarget);
+
+    startTransition(async () => {
+      const result = await signup(formData);
+      if (result?.error) setError(result.error);
+    });
+  }
 
   return (
-    <FormWrapper
-      title="Join Birthdiary"
-      description="Create your little birthday diary."
-      showConfetti
-    >
-      <form
-        action={signup}
-        className="rounded-[2rem] border-2 border-pink-100 bg-white p-5 shadow-lg"
-      >
-        <div className="mb-6 text-center">
-          <div className="mb-3 text-5xl">🎂</div>
-          <h1 className="text-3xl font-black">
-            <span className="bg-gradient-to-r from-pink-500 via-purple-500 to-orange-400 bg-clip-text text-transparent">
-              Create your diary
-            </span>
-          </h1>
-          <p className="mt-2 text-sm font-bold text-slate-500">
+    <FormWrapper showConfetti>
+      <form onSubmit={handleSubmit} method="post" className="bd-card p-6 sm:p-8">
+        <div className="mb-7 text-center">
+          <div aria-hidden="true" className="mb-3 text-5xl">🎂</div>
+          <h1 className="text-3xl font-extrabold tracking-tight text-fg">Create your diary</h1>
+          <p className="mt-2 text-base text-body">
             Start remembering the people you love.
           </p>
         </div>
 
         <div className="grid gap-5">
           <div>
-            <label className="mb-2 flex items-center gap-2 text-sm font-black text-pink-600">
-              <UserRound className="h-4 w-4" />
+            <label htmlFor="full_name" className="bd-label">
+              <UserRound className="h-4 w-4 text-brand-ink" aria-hidden="true" />
               Full name
             </label>
             <input
               name="full_name"
               id="full_name"
+              autoComplete="name"
               placeholder="Max Robinson"
               required
-              className="h-12 w-full rounded-full border-2 border-pink-100 bg-pink-50/60 px-5 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-pink-300 focus:bg-white focus:ring-4 focus:ring-pink-100"
+              className="bd-input"
             />
           </div>
 
           <div>
-            <label className="mb-2 flex items-center gap-2 text-sm font-black text-purple-600">
-              <Mail className="h-4 w-4" />
+            <label htmlFor="email" className="bd-label">
+              <Mail className="h-4 w-4 text-brand-ink" aria-hidden="true" />
               Email
             </label>
             <input
               name="email"
               id="email"
               type="email"
+              autoComplete="email"
               placeholder="m@example.com"
               required
-              className="h-12 w-full rounded-full border-2 border-purple-100 bg-purple-50/50 px-5 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-purple-300 focus:bg-white focus:ring-4 focus:ring-purple-100"
+              className="bd-input"
             />
           </div>
 
           <div>
-            <label className="mb-2 flex items-center gap-2 text-sm font-black text-orange-500">
-              <Cake className="h-4 w-4" />
+            <span id="signup-birthdate-label" className="bd-label">
+              <Cake className="h-4 w-4 text-brand-ink" aria-hidden="true" />
               Birthdate
-            </label>
+            </span>
 
             <CustomDatePicker
               name="birthdate_picker"
               selectedDate={birthdate}
               onChange={setBirthdate}
+              labelId="signup-birthdate-label"
               required
             />
 
             <input
               type="hidden"
               name="birthdate"
-              value={
-                birthdate
-                  ? `${birthdate.getFullYear()}-${String(birthdate.getMonth() + 1).padStart(
-                      2,
-                      '0'
-                    )}-${String(birthdate.getDate()).padStart(2, '0')}`
-                  : ''
-              }
+              value={birthdate ? formatDateOnly(fromLocalDate(birthdate)) : ''}
             />
           </div>
 
           <div>
-            <label className="mb-2 flex items-center gap-2 text-sm font-black text-rose-600">
-              <Lock className="h-4 w-4" />
+            <label htmlFor="password" className="bd-label">
+              <Lock className="h-4 w-4 text-brand-ink" aria-hidden="true" />
               Password
             </label>
             <input
               name="password"
               id="password"
               type="password"
+              autoComplete="new-password"
               required
-              className="h-12 w-full rounded-full border-2 border-rose-100 bg-rose-50/50 px-5 text-sm font-bold text-slate-800 outline-none transition focus:border-rose-300 focus:bg-white focus:ring-4 focus:ring-rose-100"
+              className="bd-input"
             />
           </div>
 
-          <button
-            type="submit"
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-pink-500 to-rose-400 px-5 py-3 text-sm font-black text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"
-          >
-            <UserPlus className="h-4 w-4" />
-            Create account
+          <div role="alert" className="empty:hidden">
+            {error && (
+              <p className="bd-notice bd-notice-error flex items-center gap-2">
+                <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {error}
+              </p>
+            )}
+          </div>
+
+          <button type="submit" disabled={isPending} className="bd-btn bd-btn-primary min-h-12 w-full">
+            <UserPlus className="h-4 w-4" aria-hidden="true" />
+            {isPending ? 'Creating your diary...' : 'Create account'}
           </button>
         </div>
 
-        <div className="mt-6 text-center text-sm font-bold text-slate-500">
+        <p className="mt-7 text-center text-sm text-body">
           Already have an account?{' '}
-          <Link href="/login" className="font-black text-pink-600 hover:text-pink-700">
+          <Link href="/login" className="bd-link">
             Sign in
           </Link>
-        </div>
+        </p>
       </form>
     </FormWrapper>
   );

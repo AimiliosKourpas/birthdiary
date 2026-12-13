@@ -43,3 +43,6 @@ next-env.d.ts
 
 /public/sw.js
 /public/workbox-*.js
+
+# local screenshots for review (45 MB)
+/previews/
