@@ -1,9 +1,14 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
+import { adminSupabase } from '@/utils/supabase/adminClient';
+import { isCalendarDate, isUuid, perMinute } from '@/lib/people-search';
+
+const mayLink = perMinute(10);
+
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 export async function POST(req: Request) {
   const supabase = await createClient();
-  const body = await req.json();
 
   const {
     data: { user },
@@ -11,42 +16,74 @@ export async function POST(req: Request) {
   } = await supabase.auth.getUser();
 
   if (authError || !user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return fail('Unauthorized', 401);
   }
 
-  let friendName = body.name;
-  let friendBirthday = body.birthday;
-  let linkedProfileId = body.linkedProfileId || null; 
+  const body = await req.json().catch(() => null);
 
-  if (linkedProfileId) {
-    // Fetch friend
-    const { data: friendProfile, error: profileError } = await supabase
+  if (!body || typeof body !== 'object') {
+    return fail('Invalid request', 400);
+  }
+
+  let friendName: unknown = body.name;
+  let friendBirthday: unknown = body.birthday;
+  const linkedProfileId: unknown = body.linkedProfileId || null;
+
+  if (linkedProfileId !== null) {
+    if (!isUuid(linkedProfileId) || linkedProfileId.toLowerCase() === user.id.toLowerCase()) {
+      return fail('Friend profile not found', 404);
+    }
+
+    if (!mayLink(user.id)) {
+      return fail('Too many requests. Please wait a minute.', 429);
+    }
+
+    // Runs with the server's key, only after the sign-in check above, for
+    // exactly one person and only the two values that get saved.
+    const { data: friendProfile, error: profileError } = await adminSupabase
       .from('profiles')
       .select('full_name, birthdate')
       .eq('id', linkedProfileId)
-      .single();
+      .maybeSingle();
 
-    if (profileError || !friendProfile) {
-      return NextResponse.json({ error: 'Friend profile not found' }, { status: 404 });
+    if (profileError) {
+      console.error('Friend lookup failed:', profileError.message);
+      return fail('Something went wrong. Please try again.', 500);
+    }
+
+    if (!friendProfile) {
+      return fail('Friend profile not found', 404);
+    }
+
+    if (!friendProfile.birthdate) {
+      return fail('This person hasn’t added their birthday yet.', 400);
     }
 
     friendName = friendProfile.full_name;
     friendBirthday = friendProfile.birthdate;
   }
 
-  if (!friendName || !friendBirthday) {
-    return NextResponse.json({ error: 'Friend name and birthday are required' }, { status: 400 });
+  const name = typeof friendName === 'string' ? friendName.trim() : '';
+
+  if (!name || !friendBirthday) {
+    return fail('Friend name and birthday are required', 400);
   }
 
+  if (name.length > 200 || !isCalendarDate(friendBirthday)) {
+    return fail('Please check the name and birthday.', 400);
+  }
+
+  // Saved as the signed-in person, so the database's own rules still apply.
   const { error } = await supabase.from('friends').insert({
     owner_id: user.id,
     linked_profile_id: linkedProfileId,
-    name: friendName,
+    name,
     birthday: friendBirthday,
   });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error('Adding a friend failed:', error.message);
+    return fail('Something went wrong. Please try again.', 500);
   }
 
   return NextResponse.json({ success: true });
