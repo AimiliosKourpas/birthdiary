@@ -12,7 +12,8 @@
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run && node --test tests/people-search.test.mjs",
-    "announce": "node --env-file=.env.local node_modules/vite-node/vite-node.mjs --config vitest.config.ts scripts/send-announcement.ts"
+    "announce": "node --env-file=.env.local node_modules/vite-node/vite-node.mjs --config vitest.config.ts scripts/send-announcement.ts",
+    "christmas": "node --env-file=.env.local node_modules/vite-node/vite-node.mjs --config vitest.config.ts scripts/send-christmas.ts"
   },
   "dependencies": {
     "@radix-ui/react-label": "^2.1.7",
