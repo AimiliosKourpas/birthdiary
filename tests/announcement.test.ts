@@ -70,8 +70,15 @@ describe('what it says', () => {
     });
 
   it('mentions early reminders only when told they are released', async () => {
-    expect((await build()).text).not.toContain('Early reminders');
-    expect((await build(true)).text).toContain('Early reminders');
+    expect((await build()).text).not.toContain('3 days before');
+    expect((await build(true)).text).toContain('3 days before');
+  });
+
+  it('says BirthDiary is for everyone', async () => {
+    const { text } = await build(true);
+    expect(text).toContain('BirthDiary is for everyone');
+    expect(text).toContain('Hey Maria!');
+    expect(text).toContain('check your saved birthdays');
   });
 
   it('has the button, an unsubscribe link, a picture with alt text and nothing that tracks', async () => {

@@ -5,6 +5,12 @@
  *   npm run announce                     dry run: checks and counts only
  *   npm run announce -- --report         how sent emails are doing
  *   npm run announce -- --send --confirm=27   really send, to exactly 27
+ *   npm run announce -- --test-to=you@example.com           checks a test email
+ *   npm run announce -- --test-to=you@example.com --send    sends ONE test email
+ *
+ * A test email goes only to an address that has a BirthDiary account (so
+ * its unsubscribe link is real), is marked [TEST], and is not recorded in
+ * email_sends, so it never stops that person getting the real one.
  *
  * Prints counts, never names or addresses.
  */
@@ -26,6 +32,7 @@ const args = process.argv.slice(2);
 const wantsToSend = args.includes('--send');
 const confirmed = Number(args.find((a) => a.startsWith('--confirm='))?.split('=')[1]);
 const earlyReminders = args.includes('--early-reminders');
+const testTo = args.find((a) => a.startsWith('--test-to='))?.slice('--test-to='.length).trim().toLowerCase();
 
 function env(name: string) {
   const value = process.env[name];
@@ -143,8 +150,46 @@ async function report() {
   console.log('Announcement status:', counts);
 }
 
+function announcementEmail(recipient: { id: string; email: string; full_name?: string | null }, subject: string) {
+  const unsubscribe = unsubscribeUrl(recipient.id, secret, 'announcements');
+  return composeEmail({
+    to: recipient.email,
+    subject,
+    element: React.createElement(ProductUpdateEmail, {
+      name: recipient.full_name || undefined,
+      unsubscribeUrl: unsubscribe,
+      earlyReminders,
+    }),
+    unsubscribe,
+  });
+}
+
+async function sendTest(address: string) {
+  const profiles = must(await db.from('profiles').select('id, email, full_name')) ?? [];
+  const owner = profiles.find((p) => (p.email ?? '').trim().toLowerCase() === address);
+  if (!owner) throw new Error('Test emails go only to an address that has a BirthDiary account.');
+
+  const blockers = await findBlockers(true, owner.id as string);
+  for (const blocker of blockers) console.log('BLOCKED:', blocker);
+  if (blockers.length > 0) throw new Error('Not sending while anything above is blocked.');
+
+  if (!wantsToSend) return console.log('Test check passed. Add --send to send ONE test email.');
+
+  const email = await announcementEmail(
+    { id: owner.id as string, email: owner.email as string, full_name: owner.full_name as string | null },
+    `[TEST] ${ANNOUNCEMENT_SUBJECT}`
+  );
+  const outcome = await deliverEmail(
+    () => resend.emails.send(email, { idempotencyKey: `${CAMPAIGN}-test/${owner.id}/${Date.now()}` }),
+    { idempotent: true }
+  );
+  console.log(outcome.ok ? 'Test email sent: 1.' : `Test email failed: ${outcome.error}`);
+  if (!outcome.ok) process.exitCode = 1;
+}
+
 async function main() {
   if (args.includes('--report')) return report();
+  if (testTo) return sendTest(testTo);
 
   const { recipients, excluded, tableReady } = await findRecipients();
   const blockers = await findBlockers(tableReady, recipients[0]?.id);
@@ -163,17 +208,7 @@ async function main() {
     claim,
     pause,
     send: async (recipient) => {
-      const unsubscribe = unsubscribeUrl(recipient.id, secret, 'announcements');
-      const email = await composeEmail({
-        to: recipient.email,
-        subject: ANNOUNCEMENT_SUBJECT,
-        element: React.createElement(ProductUpdateEmail, {
-          name: recipient.full_name || undefined,
-          unsubscribeUrl: unsubscribe,
-          earlyReminders,
-        }),
-        unsubscribe,
-      });
+      const email = await announcementEmail(recipient, ANNOUNCEMENT_SUBJECT);
       return deliverEmail(
         () => resend.emails.send(email, { idempotencyKey: `${CAMPAIGN}/${recipient.id}` }),
         { idempotent: true }

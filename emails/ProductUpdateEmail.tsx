@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import {
   APP_URL,
   EmailLayout,
+  Eyebrow,
   Feature,
   HeroImage,
   Lead,
@@ -38,7 +39,7 @@ export default function ProductUpdateEmail({
   return (
     <EmailLayout
       unsubscribeUrl={unsubscribeUrl}
-      preview="A fresh look, Dark Mode, and birthdays saved on exactly the right day."
+      preview="Same birthday magic. A whole new experience."
       footerNote="You’re getting this one-time update because you have a BirthDiary account."
       hero={
         <HeroImage
@@ -48,58 +49,70 @@ export default function ProductUpdateEmail({
         />
       }
     >
-      <Title>Meet the new BirthDiary 🎂</Title>
+      <Paragraph>{`Hey ${name}! 💜`}</Paragraph>
 
-      <Lead>
-        {`Hi ${name}, we’ve given your birthday diary a fresh look and made its reminders better. Here’s what’s new.`}
-      </Lead>
+      <Title>BirthDiary just got a makeover! ✨</Title>
+
+      <Lead>Same birthday magic. A whole new experience.</Lead>
+
+      <Paragraph>
+        We’ve made remembering your favorite people’s birthdays even easier.
+      </Paragraph>
+
+      <Eyebrow>What’s new?</Eyebrow>
 
       <Section style={list}>
-        <Feature icon="🎨" title="A fresh look">
-          Cleaner and calmer, with the next birthday always up front.
-        </Feature>
-
         <Feature icon="🌙" title="Dark Mode">
-          Follows your device, or choose light or dark yourself.
+          A beautiful new experience, day or night.
         </Feature>
 
-        <Feature icon="📅" title="Upcoming Birthdays">
-          A new filter shows everyone celebrating in the next 30 days.
+        <Feature icon="✨" title="Fresh Design">
+          A cleaner, smoother interface.
         </Feature>
 
-        <Feature icon="✅" title="More accurate dates">
-          On some phones, editing a birthday could save it a day early. That’s fixed. Please
-          take a moment to check your saved dates.
+        <Feature icon="📅" title="Smarter Birthday Tracking">
+          More accurate dates and a new Upcoming Birthdays filter.
         </Feature>
 
-        <Feature icon="💌" title="Nicer reminder emails">
-          Redesigned, and easy to read in light or dark.
+        <Feature icon="🎉" title="Better Reminders">
+          {earlyReminders
+            ? 'Redesigned emails and an optional reminder 3 days before a birthday.'
+            : 'Redesigned emails, easy to read day or night.'}
         </Feature>
-
-        {earlyReminders && (
-          <Feature icon="⏰" title="Early reminders">
-            Want time to find a gift? Turn on a reminder 3 days ahead in your profile.
-          </Feature>
-        )}
       </Section>
+
+      <Paragraph>
+        <strong>One small favor:</strong> please take a moment to check your saved birthdays.
+        On some phones, a date could be saved a day early. That’s fixed now.
+      </Paragraph>
+
+      <Section style={everyone}>
+        <Feature icon="❤️" title="BirthDiary is for everyone">
+          Friends, families, partners, and anyone who wants to remember the birthdays of
+          the people they care about. Whether it’s your best friend, your family, your
+          partner, or someone special, every birthday deserves to be remembered. And
+          everyone is welcome to be part of BirthDiary.
+        </Feature>
+      </Section>
+
+      <Paragraph>
+        Thank you for being part of our growing community. We’re just getting started!
+      </Paragraph>
 
       <PrimaryButton href={APP_URL}>Explore the New BirthDiary</PrimaryButton>
 
-      <Paragraph>
-        Thank you for being one of our first users. Every birthday you remember makes
-        someone’s day.
-      </Paragraph>
+      <Paragraph>Never miss a birthday. ❤️</Paragraph>
 
-      <SignOff>
-        With love,
-        <br />
-        The BirthDiary Team 🎈
-      </SignOff>
+      <SignOff>The BirthDiary Team</SignOff>
     </EmailLayout>
   );
 }
 
 const list: CSSProperties = {
-  margin: '28px 0 0',
+  margin: '12px 0 0',
   color: colors.text,
+};
+
+const everyone: CSSProperties = {
+  margin: '16px 0 0',
 };
